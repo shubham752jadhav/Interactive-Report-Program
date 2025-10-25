@@ -1,0 +1,131 @@
+
+REPORT ZDE.
+"WE TAKE VBAP AND VBAK TABLE "
+DATA : S_VBELN TYPE VBELN_VA.
+SELECT-OPTIONS : SO_VBELN FOR S_VBELN.
+
+"CREATING STRUCTURE OF
+TYPES: BEGIN OF STR_VBAK,
+       VBELN TYPE VBELN_VA,
+        ERDAT TYPE ERDAT ,
+        ERZET TYPE ERZET,
+        ERNAM TYPE ERNAM,
+  END OF STR_VBAK.
+
+  "DEFINE WORK AREA AND INTERNAL TABLE"
+  DATA : INTTABLE_VBAK TYPE TABLE OF STR_VBAK.
+  DATA : WA_VBAK TYPE STR_VBAK.
+
+
+  "CREATING STRUCTURE FOR 2ND TABLE VBAP"
+  TYPES : BEGIN OF STR_VBAP,
+          VBELN TYPE VBELN_VA,
+          POSNR TYPE POSNR_VA,
+          MATNR TYPE MATNR,
+          MATWA TYPE MATWA,
+    END OF STR_VBAP.
+
+
+"DEFINE INTERNAL TABLE AND WORK AREA"
+DATA : INTTABLE_VBAP TYPE TABLE OF STR_VBAP.
+DATA : WA_VBAP TYPE STR_VBAP.
+
+START-OF-SELECTION .
+PERFORM MYSUB_VBAK.
+IF INTTABLE_VBAK IS NOT INITIAL.
+  PERFORM MYSUB_VBAP.
+  IF INTTABLE_VBAP IS NOT INITIAL.
+    PERFORM MYSUB_DISPLAY.
+    ENDIF.
+ ENDIF.
+
+ FORM MYSUB_VBAK.
+   SELECT  VBELN   ERDAT ERZET  ERNAM
+     FROM VBAK
+     INTO TABLE INTTABLE_VBAK
+     WHERE VBELN IN SO_VBELN.
+   ENDFORM.
+
+
+   FORM MYSUB_VBAP.
+     SELECT VBELN POSNR MATNR MATWA
+       FROM VBAP
+       INTO TABLE INTTABLE_VBAP
+       FOR ALL ENTRIES IN INTTABLE_VBAK
+       WHERE VBELN = INTTABLE_VBAK-VBELN.
+     ENDFORM.
+
+*
+*   FORM MYSUB_DISPLAY.
+*     LOOP AT  INTTABLE_VBAK INTO WA_VBAK.
+*       FORMAT COLOR 3.
+*       WRITE : / WA_VBAK-VBELN , / WA_VBAK-ERDAT , / WA_VBAK-ERZET ,/ WA_VBAK-ERNAM.
+*      ULINE.
+**    LOOP AT  INTTABLE_VBAP INTO WA_VBAP.
+**      FORMAT COLOR 5.
+*     WRITE : / WA_VBAP-VBELN ,/ WA_VBAP-POSNR ,/ WA_VBAP-MATNR , / WA_VBAP-MATWA.
+*     ULINE.
+*
+*    ENDLOOP.
+*
+*     ENDLOOP.
+
+
+*     LOOP AT  INTTABLE_VBAP INTO WA_VBAP.
+*       ON CHANGE OF INTTABLE_VBAP-VBELN.
+*       CLEAR INTTABLE_VBAK.
+*
+*       READ TABLE INTTABLE_VBAK INTO WA_VBAK
+*       WITH KEY VBELN = INTTABLE_VBAP-VBELN.
+*
+*       IF SY-SUBRC EQ 0.
+*        WRITE : / WA_VBAK-VBELN , / WA_VBAK-ERDAT , / WA_VBAK-ERZET ,/ WA_VBAK-ERNAM.
+*      ULINE.
+*
+*       ENDIF.
+*       ENDON.
+*
+*       FORMAT COLOR 4.
+*       WRITE : / WA_VBAP-VBELN ,/ WA_VBAP-POSNR ,/ WA_VBAP-MATNR , / WA_VBAP-MATWA.
+*     ULINE.
+*
+*     ENDLOOP.
+*     ENDFORM.
+
+
+
+     FORM mysub_display.
+
+  LOOP AT inttable_vbap INTO wa_vbap.
+
+    "Trigger when document number changes
+    ON CHANGE OF wa_vbap-vbeln.
+
+      READ TABLE inttable_vbak INTO wa_vbak
+        WITH KEY vbeln = wa_vbap-vbeln.
+
+      IF sy-subrc = 0.
+        FORMAT COLOR 3.
+        WRITE: / 'HEADER:',
+                 wa_vbak-vbeln,
+                 wa_vbak-erdat,
+                 wa_vbak-erzet,
+                 wa_vbak-ernam.
+        ULINE.
+        FORMAT COLOR OFF.
+      ENDIF.
+
+    ENDON.
+
+    FORMAT COLOR 4.
+    WRITE: / 'ITEM:',
+             wa_vbap-vbeln,
+             wa_vbap-posnr,
+             wa_vbap-matnr,
+             wa_vbap-matwa.
+    ULINE.
+    FORMAT COLOR OFF.
+
+  ENDLOOP.
+
+ENDFORM.

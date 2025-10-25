@@ -1,0 +1,232 @@
+
+REPORT ZINTERACTIVE_REPORT2.
+*NAME - Sales Order Drilldown
+*
+*First list (VBAK): Sales Orders (Order No, Customer, Date, Net Value).
+*
+*Second list (VBAP): Items for the selected Sales Order (Material, Qty, Price).
+*
+*Third list (MARA/MARC): Material details (Material Group, Plant stock).
+
+INCLUDE ZVBAKPROG. "IT IS A DECLARATIVE PART OF PROGRAMM"
+INCLUDE z_mysub_vbaf01. "SUBROUTINE FOR VBAK SELECT STATEMENT"
+
+START-OF-SELECTION.
+PERFORM MYSUB_VBAK.
+
+"PRINTING THE DATA OF VBAK TABLE"
+IF INTTABLE_VBAK IS NOT INITIAL.
+  PERFORM MYSUB_DISPLAY1.
+  ELSE.
+    MESSAGE 'RECORD NOT FOUND' TYPE 'I'.
+ENDIF.
+
+"INTERACTIVE REPORT EVENT " "TOP OF PAGE"
+TOP-OF-PAGE.
+FORMAT COLOR 2.
+    WRITE : /(20)'SALES DOCUMENT PAGE'.
+    ULINE.
+   FORMAT COLOR OFF.
+
+   "AT LINE SELECTION EVENT SECOND"
+   AT LINE-SELECTION .
+     "WRITE : / 'SELECTED LINES IS',SY-LISEL.
+     CASE SY-LSIND.
+       WHEN 1.
+         CLEAR S_VB.
+         S_VB = SY-LISEL+0(20). "offset logic"
+         PERFORM MYSUB_VBAP .  "SELECT STATEMENT FOR VBAP.
+
+       "FOR PRINTING THE VBAP RECORD"
+         IF INTTABLE_VBAP IS NOT INITIAL.
+           PERFORM MYSUB_DISPLAY2.
+           ELSE .
+             MESSAGE : 'NO SALES DATA FOUND' TYPE 'I'.
+
+         ENDIF.
+
+         WHEN 2.
+           CLEAR V_MATNR.
+           V_MATNR = SY-LISEL+0(20).
+           WRITE : / 'SELECTED MATNR IS',V_MATNR.
+
+           IF WA_VBAP-MATNR IS NOT INITIAL.
+             PERFORM MYSUB_MARA.
+             IF INTTABLE_MARA IS NOT INITIAL.
+               PERFORM MYSUB_DISPLAY3.
+               ELSE.
+                 MESSAGE 'NO DATA FOUND' TYPE 'I'.
+             ENDIF.
+
+           ENDIF.
+
+*         WRITE   : / 'SELECTED SALES DOCUMENT NUMBER IS',S_VB.
+      ENDCASE.
+
+***************** INCLUDE PROGRAMM PAGE *******************
+*&---------------------------------------------------------------------*
+*& Include          ZVBAKPROG
+*&---------------------------------------------------------------------*
+
+DATA : S_VB TYPE VBELN_VA . "KEYWORD FOR SELECT OPTION"
+SELECT-OPTIONS SO_VBELN FOR S_VB.
+
+"STRUCTURE FOR THE VBAK TABLE"
+TYPES : BEGIN OF STR_VBAK ,
+       VBELN TYPE VBELN_VA,
+       ERNAM TYPE ERNAM,
+       ERDAT TYPE ERDAT,
+       VBTYP TYPE VBTYPL,
+  END OF STR_VBAK.
+
+ "INTERNAL TABLE AND WORK AREA"
+  DATA : INTTABLE_VBAK TYPE TABLE OF STR_VBAK.
+ DATA : WA_VBAK TYPE STR_VBAK.
+
+
+
+ "WE ADD SECOND TABLE VBAP"
+ TYPES : BEGIN OF STR_VBAP,
+         VBELN TYPE VBELN_VA,
+         POSNR TYPE POSNR_VA,
+         MATNR TYPE MATNR,
+         MATWA TYPE MATWA,
+   END OF STR_VBAP.
+
+   DATA : INTTABLE_VBAP TYPE TABLE OF STR_VBAP.
+   DATA : WA_VBAP TYPE STR_VBAP.
+
+
+   DATA : V_MATNR TYPE MATNR.
+   "STRCTURE OF MARA TABLE"
+   TYPES : BEGIN OF STR_MARA,
+
+           MATNR TYPE MATNR,
+          ERSDA TYPE ERSDA,
+          ERNAM TYPE ERNAM,
+          LAEDA TYPE LAEDA,
+     END OF STR_MARA.
+
+   DATA : INTTABLE_MARA TYPE TABLE OF STR_MARA.
+   DATA :  WA_MARA TYPE STR_MARA.
+
+
+************* DISPLAY LOOP AND SELECT PAGE ************
+
+
+FORM mysub_vbak .
+  SELECT VBELN ERNAM ERDAT  VBTYP
+    FROM VBAK
+    INTO TABLE INTTABLE_VBAK
+    WHERE VBELN  IN SO_VBELN.
+ENDFORM.
+
+"PRINTING THE DATA IN VBAK TABLE
+FORM mysub_display1 .
+    FORMAT COLOR 6.
+  WRITE : / 'VBAK TABLE DATA'.
+  ULINE.
+  FORMAT COLOR 6.
+   WRITE : /(20) 'Sales Document' , (20) 'Name of Person' , (45) 'Record Creation Date' ,(45) 'SD Document Category'.
+  LOOP AT  INTTABLE_VBAK INTO WA_VBAK.
+     FORMAT COLOR 5 .
+    WRITE : /(20) WA_VBAK-VBELN , SY-VLINE ,
+            (14) WA_VBAK-ERNAM, SY-VLINE ,
+             (40) WA_VBAK-ERDAT, SY-VLINE ,
+             (40) WA_VBAK-VBTYP.
+
+ ULINE.
+FORMAT COLOR OFF.
+
+  ENDLOOP.
+
+ENDFORM.
+
+FORM mysub_vbap .
+  CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
+    EXPORTING
+      input         = S_VB
+   IMPORTING
+     OUTPUT        = S_VB
+            .
+
+  SELECT VBELN POSNR MATNR  MATWA
+    FROM VBAP
+    INTO TABLE INTTABLE_VBAP
+    WHERE VBELN = S_VB.
+
+ENDFORM.
+
+FORM mysub_display2 .
+  FORMAT COLOR 7.
+ WRITE : 'RECORDS IN VBAP TABLE'.
+    ULINE.
+
+   FORMAT COLOR 4.
+*   WRITE :  /(20) 'Sales Document' , (40) 'Sales Document Item' , (40) 'Material Number' , (40) 'Material Entered'.
+
+
+  LOOP AT  INTTABLE_VBAP INTO WA_VBAP.
+
+
+    FORMAT COLOR 3 .
+    WRITE : /(20) WA_VBAP-VBELN , SY-VLINE ,
+              (14)  WA_VBAP-POSNR , SY-VLINE,
+              (14) WA_VBAP-MATNR , SY-VLINE,
+              (40)  WA_VBAP-MATWA , SY-VLINE.
+                HIDE: WA_VBAP-MATNR.
+
+    ULINE.
+
+
+  ENDLOOP.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form MYSUB_MARA
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM mysub_mara .
+  CALL FUNCTION 'CONVERSION_EXIT_ALPHA_INPUT'
+    EXPORTING
+      input         = V_MATNR
+   IMPORTING
+     OUTPUT        =  V_MATNR
+            .
+
+*  UNPACK V_MATNR TO V_MATNR.
+ SELECT  MATNR ERSDA ERNAM  LAEDA
+   FROM MARA
+   INTO TABLE INTTABLE_MARA
+   WHERE MATNR = WA_VBAP-MATNR.
+ENDFORM.
+*&---------------------------------------------------------------------*
+*& Form MYSUB_DISPLAY3
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM mysub_display3 .
+  FORMAT COLOR 7.
+ WRITE : 'RECORDS IN MARA TABLE'.
+    ULINE.
+   FORMAT COLOR 4.
+   WRITE :  /(20) 'Material Number' , (40) 'Created On' , (40) 'Name of Person Responsible for Creating the Object' , (40) 'Date of Last Change'.
+
+
+  LOOP AT  INTTABLE_MARA INTO WA_MARA.
+    FORMAT COLOR 3 .
+    WRITE : /(20) WA_MARA-MATNR , SY-VLINE ,
+              (14)  WA_MARA-ERSDA , SY-VLINE,
+              (14) WA_MARA-ERNAM , SY-VLINE,
+              (40)  WA_MARA-LAEDA , SY-VLINE.
+    ULINE.
+
+
+ENDLOOP.
+ENDFORM.

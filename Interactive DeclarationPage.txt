@@ -1,0 +1,41 @@
+*&---------------------------------------------------------------------*
+*& Include          ZINTERACTIVE_VARDECLARE
+*&---------------------------------------------------------------------*
+
+DATA : V_KUNNR TYPE  KUNNR. "FOR SELECTING THE SCREEN"
+
+
+SELECT-OPTIONS : SO_KUNNR FOR V_KUNNR  DEFAULT '10100001' TO '17100273'.
+
+
+TYPES : BEGIN OF STR_KNA1,
+        KUNNR TYPE KUNNR ,
+        LAND1 TYPE LAND1_GP ,
+        NAME1 TYPE NAME1_GP,
+      END OF STR_KNA1.
+
+  DATA : INTTABLE_KNA1 TYPE TABLE OF STR_KNA1.
+  DATA : WA_KNA1 TYPE STR_KNA1.
+
+
+TYPES : BEGIN OF STR_VBAK,
+          VBELN TYPE VBELN_VA ,
+          ERDAT TYPE ERDAT ,
+          ERZET TYPE ERZET,
+          ERNAM TYPE ERNAM,
+    END OF STR_VBAK .
+
+ DATA : INTTABLE_VBAK TYPE TABLE OF STR_VBAK.
+  DATA : WA_VBAK TYPE STR_VBAK.
+
+*&---------------------------------------------------------------------*
+*& Form MYSUB_VBAK
+*&---------------------------------------------------------------------*
+*& text
+*&---------------------------------------------------------------------*
+*& -->  p1        text
+*& <--  p2        text
+*&---------------------------------------------------------------------*
+FORM mysub_vbak .
+
+ENDFORM.

@@ -1,0 +1,158 @@
+
+REPORT zinteractive_report3.
+
+"DECLARATION "
+INCLUDE zvariable_declare.
+INCLUDE z_mysub_matf01. "SUBROUTINE FOR MARA TABLE"
+
+"------------------------------------------------------
+* 1. START OF SELECTION
+"------------------------------------------------------
+START-OF-SELECTION.
+  PERFORM mysub_materialno.
+
+  IF inttable_mara IS NOT INITIAL.
+
+    SET PF-STATUS 'ZSTATUS'.   "<<< IMPORTANT: add this line
+                               "ZSTATUS must be created in SE41
+
+    PERFORM display_materialno.
+
+  ELSE.
+    MESSAGE 'DATA NOT FOUND' TYPE 'I'.
+  ENDIF.
+
+"------------------------------------------------------
+* 2. TOP OF PAGE DURING LINE SELECTION
+"------------------------------------------------------
+TOP-OF-PAGE DURING LINE-SELECTION.
+  CASE sy-lsind.
+    WHEN 1.
+      WRITE : / 'General Material Data' COLOR 4.
+      ULINE.
+  ENDCASE.
+
+  WRITE : / 'Material Descriptions' COLOR 5.
+  ULINE.
+
+"------------------------------------------------------
+* 3. AT LINE SELECTION
+"------------------------------------------------------
+AT LINE-SELECTION.
+  WRITE : / 'SELECTED LINE IS', sy-lisel.
+
+  CASE sy-lsind.
+    WHEN 1.
+      CLEAR v_matnr.
+      v_matnr = sy-lisel+0(18).  "<<< better to use 18 not 20 for MATNR
+
+      PERFORM mysub_materialdes.
+
+      IF inttable_makt IS NOT INITIAL.
+        PERFORM mysub_desmaterial.
+      ELSE.
+        MESSAGE 'NO DESCRIPTION IS PRESENT' TYPE 'I'.
+      ENDIF.
+  ENDCASE.
+
+"------------------------------------------------------
+* 4. AT USER-COMMAND (PF Event Handling)
+"------------------------------------------------------
+AT USER-COMMAND.
+  CASE sy-ucomm.
+    WHEN 'BACK'.     "Back to previous list
+      SET SCREEN 0.
+    WHEN 'EXIT'.     "Exit program
+      LEAVE PROGRAM.
+    WHEN 'DETAIL'.   "Custom function key to show details
+      PERFORM show_detail.
+  ENDCASE.
+
+
+******** INCLUDE PROGRAM ********************
+*&---------------------------------------------------------------------*
+*& Include          ZVARIABLE_DECLARE
+*&---------------------------------------------------------------------*
+
+DATA : V_MATNR TYPE MARA-MATNR.
+SELECT-OPTIONS SO_MATNR FOR V_MATNR.
+
+"STRCUTRE FOR THE MARA TABLE"
+TYPES : BEGIN OF STR_MARA,
+         MATNR TYPE MATNR,
+          ERSDA TYPE ERSDA,
+          ERNAM TYPE ERNAM,
+         MTART TYPE MTART,
+  END OF STR_MARA.
+
+ "INTERNAL TABLE AND WORK AREA"
+  DATA : INTTABLE_MARA TYPE TABLE OF STR_MARA.
+  DATA : WA_MARA TYPE STR_MARA.
+
+
+
+
+
+  "STRUCTURE OF MAKT TABLE"
+  TYPES : BEGIN OF STR_MAKT,
+          MATNR TYPE MATNR,
+          SPRAS TYPE SPRAS,
+         MAKTX TYPE MAKTX,
+          MAKTG TYPE MAKTG,
+    END OF STR_MAKT.
+
+
+    "INTERNAL TABLE AND WORK AREA"
+  DATA : INTTABLE_MAKT TYPE TABLE OF STR_MAKT.
+  DATA : WA_MAKT TYPE STR_MAKT.
+
+
+************ DISPLAY AND SELECT STATEMENT *******************
+
+FORM mysub_materialno .
+  "SELECT QUERY FOR MARA TABLE"
+  SELECT MATNR ERSDA ERNAM MTART
+    FROM MARA
+    INTO TABLE INTTABLE_MARA.
+ENDFORM.
+
+FORM display_materialno .
+
+  "DISPLAY RECORD IN MARA TABLE"
+  LOOP AT INTTABLE_MARA INTO WA_MARA.
+    FORMAT COLOR 3.
+    WRITE : /(40) WA_MARA-MATNR,SY-VLINE,
+             (10) WA_MARA-ERSDA,SY-VLINE,
+             (15) WA_MARA-MTART,SY-VLINE.
+    ULINE.
+    FORMAT COLOR OFF.
+
+  ENDLOOP.
+
+ENDFORM.
+
+FORM mysub_materialdes .
+  SELECT MATNR SPRAS MAKTX MAKTG
+    FROM MAKT
+    INTO TABLE INTTABLE_MAKT
+    WHERE MATNR = V_MATNR.
+
+ENDFORM.
+
+FORM mysub_desmaterial .
+  LOOP AT INTTABLE_MAKT INTO WA_MAKT.
+
+    WRITE : /(40) WA_MAKT-MATNR,SY-VLINE,
+             (5) WA_MAKT-SPRAS,SY-VLINE,
+             (40) WA_MAKT-MAKTX,SY-VLINE,
+             (40) WA_MAKT-MAKTG,SY-VLINE.
+    ULINE.
+
+ENDLOOP.
+
+ENDFORM.
+
+FORM show_detail .
+   WRITE: / 'You pressed DETAIL key for material:', wa_mara-matnr.
+
+ENDFORM.
